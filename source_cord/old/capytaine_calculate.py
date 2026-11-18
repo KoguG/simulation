@@ -1,3 +1,8 @@
+#プログラムを変更したら以下のコードをterminalで実行
+#git add .
+#git commit -m "変更内容"
+#git log --oneline
+
 import capytaine as cpt 
 import numpy as np
 import time
