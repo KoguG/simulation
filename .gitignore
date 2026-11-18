@@ -1,0 +1,15 @@
+# Created by venv; see https://docs.python.org/3/library/venv.html
+*# Python実行環境
+module/
+python.exe
+pythonw.exe
+Activate.ps1
+activate
+activate.bat
+deactivate.bat
+pip*.exe
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
+*.pyo
