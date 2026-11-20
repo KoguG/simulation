@@ -2,6 +2,7 @@
 # mesh_pathで解析したい3Dmodelのパスを入力
 import subprocess, sys
 import time
+from pathlib import Path
 import numpy as np
 start_time2 = time.time()
 
@@ -14,7 +15,7 @@ mesh_path = r"C:\Users\kogur\simulation\Scripts\reference_model\ブイ200.STL"
 
 # 質量:
 #   縁200:1115
-model_m = 494
+model_m = 585
 #   縁240:1212
 #model_m = 593
 #   縁280:1321
@@ -25,7 +26,7 @@ model_m = 494
 
 # 重心::
 #   縁200:85.32
-model_g = 85
+model_g = 85.32
 #   縁240:85.09
 #model_g = 85.09
 #   縁280:84.94
@@ -63,8 +64,8 @@ for i in range(n):
 
 
     print(f"=== program1で{ia} 回目の実行 (zw={zw_a1}mm) ===\n")
-    subprocess.run([sys.executable, r"C:\Users\kogur\simulation\Scripts\capytaine_calculate.py", mesh_path, str(zw_a1), str(datan), str(fe), str(fs), str(i), str(model_g),
-                    str(model_m), str(ballast_m), str(ballast_g)])
+    subprocess.run([sys.executable, str(Path(__file__).with_name("capytaine_261118.py")), mesh_path, str(zw_a1), str(datan), str(fe), str(fs), str(i), str(model_g),
+                    str(model_m), str(ballast_m), str(ballast_g)], check=True)
 
 end_time2 = time.time()
 elapsed_time2 = end_time2 - start_time2

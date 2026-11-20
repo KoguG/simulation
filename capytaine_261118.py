@@ -1,10 +1,16 @@
+#変更後は保存する
+#git add .
+#git commit -m "変更内容"
+#git log --oneline
+#git commit --amend -m "直前の保存名変更"
+
 import capytaine as cpt 
 import numpy as np
 import time
 import sys
 import os
+from pathlib import Path
 import matplotlib.pyplot as plt
-from openpyxl import Workbook, load_workbook
 
 cpt.set_logging('INFO')
 
@@ -27,7 +33,7 @@ i = int(sys.argv[6])
 model_g = float(sys.argv[7])             # ブイの重心 oct10:75.10, oct30:82.66, tri30:82.54 [mm]
 model_m = float(sys.argv[8])              # ブイの質量 [g]
 ballast_m = float(sys.argv[9])             # バラストの重さ [g]
-ballast_l = int(sys.argv[10])
+ballast_g = float(sys.argv[10])  # Chain centre of mass from the buoy bottom [mm]
 rho_water = 1000            # 水の密度 [kg/m^3]
 omega = 2 * np.pi * f
 
@@ -35,74 +41,45 @@ zwm = zw * 1e-3
 model_gm = model_g * 1e-3
 model_mm = model_m * 1e-3
 ballast_mm = ballast_m * 1e-3
-ballast_gm = (ballast_l/2) * 1e-3
+ballast_gm = ballast_g * 1e-3
+total_mass = model_mm + ballast_mm
+# Treat the hanging chain as a mass moving rigidly with the buoy.
+combined_cog = (model_mm * model_gm + ballast_mm * ballast_gm) / total_mass
+print(f"Combined centre of mass above the buoy bottom: {combined_cog * 1000:.2f} mm")
 
-G_new = (model_mm * model_gm + ballast_mm * (1 *ballast_gm)) / (model_mm + ballast_mm)
-# gm = G_new - zwm
-gm = (model_gm - zwm)
-print(f"重心位置G_new：{G_new}\n")
-print(f"重心位置gm：{gm}\n")
-print(f"重心位置model_gm：{model_gm}\n")
-print(f"重心位置：modelgm-zwm{model_gm-zwm}\n")
-
-
-# mesh.show()
-
-mesh.translate((0.0, 0.0, -zwm))
-
-body = cpt.FloatingBody(mesh=mesh,dofs=cpt.rigid_body_dofs
-                        (rotation_center=(0, 0, gm)),center_of_mass=(0, 0, (model_gm - zwm)))
-
-
-body.mass = model_mm + ballast_mm
-hydrostatics = body.compute_hydrostatics(rho=1000.0)
-#print(hydrostatics["disp_volume"])
+# The original STL is in metres. Move the buoy bottom to z = -draft.
+mesh.translate((0.0, 0.0, -zwm - mesh.vertices[:, 2].min()))
+center_of_mass = (0.0, 0.0, combined_cog - zwm)
+body = cpt.FloatingBody(
+    mesh=mesh.immersed_part(),
+    center_of_mass=center_of_mass,
+    mass=total_mass,
+)
+body.add_translation_dof(name="Heave")
+body.rotation_center = center_of_mass
+hydrostatics = body.compute_hydrostatics(rho=rho_water)
+print(f"Displaced water mass at the prescribed draft: {hydrostatics['disp_mass']:.3f} kg")
+print(f"Model mass including chain: {total_mass:.3f} kg")
 print(hydrostatics["hydrostatic_stiffness"])
 print(hydrostatics["inertia_matrix"])
 
-problem = cpt.RadiationProblem(body=body, radiating_dof="Heave", omega=1.0, water_depth=None, g=9.81, rho=1000)
-problem = cpt.RadiationProblem(body=body, radiating_dof="Heave", omega=1.0)
-problem = cpt.RadiationProblem(body=body, radiating_dof="Heave", wavelength=60.0)
-print(problem.wavenumber)
-print(problem.period)
-diffraction_problem = [cpt.DiffractionProblem(body=body,  wave_direction=np.pi/2, 
-                                              omega=omega_val) for omega_val in omega]
-
-
+diffraction_problem = [
+    cpt.DiffractionProblem(body=body, wave_direction=np.pi / 2, omega=value, rho=rho_water)
+    for value in omega
+]
 solver = cpt.BEMSolver()
-result = solver.solve(problem)
-print(result.omega)
-print(result.body.name)
-print(result.radiating_dof)
-print(result.period)
-print(result.added_masses)
-print(result.radiation_dampings)
 diffraction_result = solver.solve_all(diffraction_problem)
 
-all_radiation_problems = [cpt.RadiationProblem(body=body, radiating_dof=dof, 
-                                                 omega=omega_val)
-                                                 for omega_val in omega for dof in body.dofs]
-
+all_radiation_problems = [
+    cpt.RadiationProblem(body=body, radiating_dof="Heave", omega=value, rho=rho_water)
+    for value in omega
+]
 all_radiation_results = solver.solve_all(all_radiation_problems)
-
-from itertools import chain
-results = list(chain(diffraction_result, all_radiation_results)) # 正しい結合（一次元リスト）
-
-dataset = cpt.assemble_dataset(results)
-
-
-#==================RAO===================
-import numpy as np
-from capytaine import BEMSolver
-from capytaine.post_pro import impedance
-
-solver = BEMSolver()
-
-Zi = impedance(dataset)
+dataset = cpt.assemble_dataset(diffraction_result + all_radiation_results)
 
 from capytaine.post_pro import rao
-rao = rao(dataset)
-rao_heave = np.abs(rao.sel(radiating_dof="Heave"))
+
+rao_heave = np.abs(rao(dataset).sel(radiating_dof="Heave").squeeze("wave_direction"))
 
 print("\n=== Heave方向のRAO値 ===\nRAO[-]\n")
 for fi, rao_val in zip(f, rao_heave.values):
@@ -119,8 +96,8 @@ minutes, seconds = divmod(rem, 60)
 
 from datetime import datetime
 folder_name = datetime.now().strftime("%Y%m%d")
-base_path1 = r"C:\Users\kogur\simulation\Scripts\results"
-base_path2 = r"C:\Users\kogur\simulation\Scripts\results"
+base_path1 = Path(__file__).resolve().parent / "results"
+base_path2 = Path(__file__).resolve().parent / "results"
 
 # 例: ./20250924/
 folder_path = os.path.join(base_path1, folder_name)
@@ -132,7 +109,6 @@ file1 = os.path.join(folder_path, filename1)
 filename2 = f"capytaine-RAO_{model_name}_{folder_name}_{model_m}_program1.xlsx"
 file2 = os.path.join(base_path2, filename2)
 
-import matplotlib.pyplot as plt
 plt.figure()
 plt.plot(f, rao_heave, label="|RAO| in Heave")
 plt.xlabel("Frequency [Hz]")
