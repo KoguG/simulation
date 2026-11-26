@@ -52,11 +52,19 @@ total_mass = model_mm + ballast_mm
 combined_cog = (model_mm * model_gm + ballast_mm * ballast_gm) / total_mass
 print(f"Combined centre of mass above the buoy bottom: {combined_cog * 1000:.2f} mm")
 
-# The original STL is in metres. Move the buoy bottom to z = -draft.
+# ブイの底を z = -喫水 に移動する（水面は z = 0）
 mesh.translate((0.0, 0.0, -zwm - mesh.vertices[:, 2].min()))
 center_of_mass = (0.0, 0.0, combined_cog - zwm)
+
+# 水面より下の船体メッシュを取り出す
+wet_mesh = mesh.immersed_part()
+
+# 喫水線で囲まれた開口に計算用のふたを作る
+lid_mesh = wet_mesh.generate_lid(z=0.0)
+
 body = cpt.FloatingBody(
-    mesh=mesh.immersed_part(),
+    mesh=wet_mesh,
+    lid_mesh=lid_mesh,
     center_of_mass=center_of_mass,
     mass=total_mass,
 )
