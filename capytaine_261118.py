@@ -20,6 +20,11 @@ mesh = cpt.load_mesh(mesh_path)
 
 # 1. 軸の向きを直す（必要に応じて回転）
 mesh.rotate_x(np.pi / 2)  # 例：Y-upをZ-upにするための回転
+# 同じ座標の頂点をまとめ、重複する面を1枚だけ残す
+mesh.merge_duplicates()
+face_keys = np.sort(mesh.faces, axis=1)
+_, keep_indices = np.unique(face_keys, axis=0, return_index=True)
+mesh = cpt.Mesh(vertices=mesh.vertices, faces=mesh.faces[np.sort(keep_indices)])
 
 start_time = time.time()
 
