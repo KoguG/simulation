@@ -68,6 +68,43 @@ body = cpt.FloatingBody(
     center_of_mass=center_of_mass,
     mass=total_mass,
 )
+# #アニメーション処理工程
+# from matplotlib.animation import FuncAnimation
+# from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+# if body.lid_mesh is None or body.lid_mesh.nb_faces == 0:
+#     print("Lid mesh has no panels.")
+# else:
+#     fig = plt.figure(figsize=(7, 6))
+#     ax = fig.add_subplot(111, projection="3d")
+
+#     for part, color, opacity in (
+#         (wet_mesh, "steelblue", 0.35),
+#         (body.lid_mesh, "orange", 0.9),
+#     ):
+#         panels = Poly3DCollection(
+#             part.vertices[part.faces],
+#             facecolors=color,
+#             edgecolors="black",
+#             linewidths=0.25,
+#             alpha=opacity,
+#         )
+#         ax.add_collection3d(panels)
+
+#     vertices = np.vstack((wet_mesh.vertices, body.lid_mesh.vertices))
+#     ax.auto_scale_xyz(vertices[:, 0], vertices[:, 1], vertices[:, 2])
+#     ax.set_box_aspect(np.ptp(vertices, axis=0))
+#     ax.set(xlabel="x [m]", ylabel="y [m]", zlabel="z [m]")
+#     ax.set_title("Blue: submerged buoy   Orange: lid mesh")
+
+#     def rotate_view(angle):
+#         ax.view_init(elev=30, azim=angle)
+
+#     animation = FuncAnimation(
+#         fig, rotate_view, frames=range(0, 360, 3), interval=40
+#     )
+#     plt.show()
+    
 body.add_translation_dof(name="Heave")
 body.rotation_center = center_of_mass
 hydrostatics = body.compute_hydrostatics(rho=rho_water)

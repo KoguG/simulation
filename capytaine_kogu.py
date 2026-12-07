@@ -7,51 +7,45 @@ import numpy as np
 start_time2 = time.time()
 
 # zw_a = i * nk + zw
-n = 4     # ループ回数を入力
+n = 1     # ループ回数を入力
 nk = 5    # 何mm刻みか
 
 #モデルの取り込み
-mesh_path = r"C:\Users\kogur\simulation\Scripts\reference_model\ブイ280ara.STL"
+mesh_path = r"C:\Users\kogur\simulation\Scripts\reference_model\ブイ240.STL"
 
 # 質量
-    #縁200:1115
-#model_m = 585
-    #縁240:1212
-#model_m = 593
-    #縁280:1321
-model_m = 699
+Sm = 585    #縁200:1115
+Mm = 593    #縁240:1212
+Lm = 699    #縁280:1321
 
 # 重心
-    #縁200:85.32
-#model_g = 85.32
-    #縁240:85.09
-#model_g = 85.09
-    #縁280:84.94
-model_g = 84.94
+Sg = 85.32  #縁200:85.32
+Mg = 85.09  #縁240:85.09
+Lg = 84.94  #縁280:84.94
 
-ballast_g = -65         #おもりの重心
-ballast_m = 530         #おもりの重量
+#質量・重心の設定
+model_m = Mm
+model_g = Mg
 
-# ===================================================================================
+ballast_g = -65     #おもりの重心
+ballast_m = 530     #おもりの重量
+
 # mesh_path
-zw = 92              # 底面から縁までの高さ ex) 72.00 [mm]
+zw =97              # 底面から縁までの高さ ex) 72.00 [mm]
 
 datan = 30          # 出力するグラフの細かさ（Hz軸
-fe = 2               # 計算する周波数条件の一番高周波数の値 [Hz]
+fe = 3.5               # 計算する周波数条件の一番高周波数の値 [Hz]
 fs = 0.5             # 計算する周波数条件の一番低周波数の値 [Hz]
 
-
-
-for i in range(n):
-    
+for i in range(n):    
     ia = i + 1
 
 # 喫水位置一定
-    zw_a1 = zw
+    #zw_a1 = zw
 # 喫水位置変化
-    #zw_a1 = (i - 0) * nk + zw
+    zw_a1 = (i - 0) * nk + zw
 # モデル質量のみ
-    #m1a = m1
+    #m1a = m1t
 # entyu用
     #m1a = (1e3 * zw_a1 * 1e-3 * (35 * 1e-3)**2 * np.pi - m1 * 1e-3) * 1e3
 # 質量変化
@@ -59,12 +53,11 @@ for i in range(n):
 # 重心
     #model_g1a = model_g1 + (i - 2) * nk 
 
-
     print(f"=== program1で{ia} 回目の実行 (zw={zw_a1}mm) ===\n")
     subprocess.run([sys.executable, str(Path(__file__).with_name("capytaine_261118.py")), mesh_path, str(zw_a1), str(datan), str(fe), str(fs), str(i), str(model_g),
                     str(model_m), str(ballast_m), str(ballast_g)], check=True)
 
-end_time2 = time.time()
+end_time2 = time.time() 
 elapsed_time2 = end_time2 - start_time2
 hours2, rem2 = divmod(elapsed_time2, 3600)
 minutes2, seconds2 = divmod(rem2, 60)
