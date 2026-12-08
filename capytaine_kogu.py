@@ -1,6 +1,12 @@
 # 仮想環境 simulation を有効化してから実行する
 # mesh_pathで解析したい3Dmodelを指定
 
+#git status
+#git diff
+#git add .
+#git commit -m "変更内容"
+#git log --oneline
+
 import subprocess
 import sys
 import time
@@ -20,11 +26,11 @@ MODEL_DIR = BASE_DIR / "reference_model"
 # 解析条件
 # ==========================================
 
-n = 1     # ループ回数
+n = 5     # ループ回数
 nk = 2    # 何mm刻みか
 
 # モデルの取り込み
-mesh_path = str(MODEL_DIR / "ブイ280_mesh5mm.stl")
+mesh_path = str(MODEL_DIR / "ブイ200_mesh5mm.stl")
 
 # モデルの存在確認
 if not Path(mesh_path).is_file():
@@ -43,18 +49,18 @@ Mg = 85.09
 Lg = 84.94
 
 # 質量・重心の設定
-model_m = Lm
-model_g = Lg
+model_m = Sm
+model_g = Sg
 
 # バラスト
 ballast_g = -65
 ballast_m = 530
 
 # 喫水
-zw = 97
+zw = 73
 
 # 周波数条件
-datan = 30
+datan = 100
 fe = 3.5
 fs = 0.5
 
