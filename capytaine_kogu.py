@@ -30,7 +30,7 @@ n = 5     # ループ回数
 nk = 2    # 何mm刻みか
 
 # モデルの取り込み
-mesh_path = str(MODEL_DIR / "ブイ200_mesh5mm.stl")
+mesh_path = str(MODEL_DIR / "ブイ240_mesh5mm.stl")
 
 # モデルの存在確認
 if not Path(mesh_path).is_file():
@@ -49,8 +49,8 @@ Mg = 85.09
 Lg = 84.94
 
 # 質量・重心の設定
-model_m = Sm
-model_g = Sg
+model_m = Mm
+model_g = Mg
 
 # バラスト
 ballast_g = -65

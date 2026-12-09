@@ -1,5 +1,4 @@
-# Created by venv; see https://docs.python.org/3/library/venv.html
-*# Python実行環境
+# Python virtual environment
 module/
 python.exe
 pythonw.exe
@@ -9,7 +8,30 @@ activate.bat
 deactivate.bat
 pip*.exe
 
-# Pythonキャッシュ
+# Python cache
 __pycache__/
 *.pyc
 *.pyo
+
+# Gmsh
+/gmsh
+/gmsh.bat
+/gmsh.exe
+
+# PyTorch
+/torchrun.exe
+/torchfrtrace.exe
+
+# SymPy
+/isympy.exe
+
+# Temporary backup files
+/capytaine_calculate_backup.py
+
+# Temporary CAD files
+~$*.SLDPRT
+~$*.SLDASM
+
+# Windows system files
+Thumbs.db
+Desktop.ini
