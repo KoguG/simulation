@@ -23,7 +23,8 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "reference_model"
 
 # ==========================================
-# 解析条件
+# 解析条件pjoeh
+
 # ==========================================
 
 n = 5     # ループ回数
@@ -57,7 +58,7 @@ ballast_g = -65
 ballast_m = 530
 
 # 喫水
-zw = 73
+zw = 83
 
 # 周波数条件
 datan = 100
