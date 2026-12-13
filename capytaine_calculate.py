@@ -1,8 +1,10 @@
 
 import capytaine as cpt
 import numpy as np
+import xarray as xr
 import time
 import sys
+import json
 import os
 import getpass
 import socket
@@ -10,6 +12,7 @@ from pathlib import Path
 from datetime import datetime
 import matplotlib.pyplot as plt
 from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
 
 
 # ==========================================
@@ -29,6 +32,36 @@ cpt.set_logging("INFO")
 start_time = time.time()
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+# ==========================================
+# 粘性減衰係数の読み込み・検証（メッシュ・BEM処理前）
+# ==========================================
+
+if len(sys.argv) not in (11, 12):
+    raise ValueError(
+        "既存の10個の解析引数と、任意のB_visc_list（JSON配列）を指定してください"
+    )
+
+# 旧来の直接実行（追加引数なし）では追加減衰なし
+B_visc_list = json.loads(sys.argv[11]) if len(sys.argv) == 12 else [0.0]
+
+if (
+    not isinstance(B_visc_list, list)
+    or not B_visc_list
+    or any(type(value) not in (int, float) for value in B_visc_list)
+):
+    raise ValueError("B_visc_listには1つ以上の数値を指定してください")
+
+B_visc_list = [float(value) for value in B_visc_list]
+
+if not all(np.isfinite(value) and value >= 0 for value in B_visc_list):
+    raise ValueError("粘性減衰係数は有限の非負値を指定してください")
+
+if len(set(B_visc_list)) != len(B_visc_list):
+    raise ValueError("B_visc_listに重複した値があります")
+
+print(f"粘性減衰係数 [N·s/m]: {B_visc_list}")
 
 
 # ==========================================
@@ -367,22 +400,38 @@ if gpu_solver is not None:
 
 from capytaine.post_pro import rao
 
-rao_heave = np.abs(
-    rao(dataset)
-    .sel(radiating_dof="Heave")
-    .squeeze("wave_direction")
-)
+# BEM結果はすべての粘性減衰係数で共用する。
+# Heave 1自由度なので、追加減衰は1×1行列 [N·s/m]。
+# Capytaine 2.3.1のrao()が -iωB_visc を運動方程式に追加する。
+rao_by_B_visc = {}
 
-print("\n=== Heave方向のRAO値 ===\n")
+for B_visc in B_visc_list:
 
-print("Frequency [Hz]    RAO [-]")
-
-for fi, rao_val in zip(f, rao_heave.values):
-
-    print(
-        f"{fi:10.4f}        "
-        f"{float(rao_val.item()):.6f}"
+    # xarrayの次元名を付けることで、周波数方向へ正しくブロードキャストする。
+    viscous_damping = xr.DataArray(
+        [[B_visc]],
+        dims=("radiating_dof", "influenced_dof"),
+        coords={"radiating_dof": ["Heave"], "influenced_dof": ["Heave"]}
     )
+
+    rao_heave = np.abs(
+        rao(dataset, dissipation=viscous_damping)
+        .sel(radiating_dof="Heave")
+        .squeeze("wave_direction")
+        .sel(omega=omega)
+        .transpose("omega")
+    ).values
+
+    if not np.all(np.isfinite(rao_heave)):
+        raise ValueError(f"B_visc={B_visc} のRAOに非有限値があります")
+
+    rao_by_B_visc[B_visc] = rao_heave
+
+    print(f"\n=== Heave方向のRAO値 (B_visc={B_visc} N·s/m) ===")
+    print("Frequency [Hz]    RAO [-]")
+
+    for fi, rao_val in zip(f, rao_heave):
+        print(f"{fi:10.4f}        {float(rao_val):.6f}")
 
 
 # ==========================================
@@ -438,7 +487,7 @@ RESULTS_DIR.mkdir(
 # PNG・Excel共通ファイル名
 # ==========================================
 
-base_filename = f"{model_name}_{zw}_{pc_type}"
+base_filename = f"{model_name}_{zw}_Bv_compare_{pc_type}"
 
 filename = base_filename
 
@@ -464,25 +513,28 @@ file2 = RESULTS_DIR / f"{filename}.xlsx"
 # PNGグラフ保存
 # ==========================================
 
-plt.figure()
+plt.figure(figsize=(8, 5))
 
-plt.plot(
-    f,
-    rao_heave,
-    label="|RAO| in Heave"
-)
+for B_visc, rao_heave in rao_by_B_visc.items():
+
+    plt.plot(
+        f,
+        rao_heave,
+        label=f"B_visc = {B_visc} N·s/m"
+    )
 
 plt.xlabel("Frequency [Hz]")
 plt.ylabel("RAO [-]")
 
 plt.title(
-    "Heave RAO (from capytaine.post_pro.rao)"
+    f"Heave RAO comparison (draft = {zw:g} mm)"
 )
 
 plt.grid(True)
 plt.legend()
 
-plt.savefig(file1)
+plt.tight_layout()
+plt.savefig(file1, dpi=200)
 plt.close()
 
 
@@ -495,36 +547,28 @@ wb = Workbook()
 ws = wb.active
 ws.title = "RAO"
 
-ws.cell(
-    row=1,
-    column=1,
-    value="Frequency [Hz]"
+# 先頭列を周波数、2列目以降をB_visc_listの指定順で保存
+ws.append(
+    ["Frequency [Hz]"]
+    + [f"RAO [-] (B_visc={value} N·s/m)" for value in B_visc_list]
 )
 
-ws.cell(
-    row=1,
-    column=2,
-    value="RAO [-]"
-)
+for row_index, frequency in enumerate(f):
 
-for i_f, val in enumerate(f, start=2):
-
-    ws.cell(
-        row=i_f,
-        column=1,
-        value=float(val.item())
-    )
-
-for i_r, val in enumerate(rao_heave, start=2):
-
-    ws.cell(
-        row=i_r,
-        column=2,
-        value=float(val.item())
+    ws.append(
+        [float(frequency)]
+        + [
+            float(rao_by_B_visc[value][row_index])
+            for value in B_visc_list
+        ]
     )
 
 ws.column_dimensions["A"].width = 20
-ws.column_dimensions["B"].width = 20
+
+for column in range(2, len(B_visc_list) + 2):
+    ws.column_dimensions[get_column_letter(column)].width = 40
+
+ws.freeze_panes = "B2"
 
 
 # ==========================================
@@ -569,6 +613,13 @@ conditions = [
     ("最低周波数 [Hz]", fs),
     ("最高周波数 [Hz]", fe),
     ("周波数分割数", datan),
+
+    # 粘性減衰の比較条件
+    ("B_visc_list [N·s/m]", json.dumps(B_visc_list)),
+    ("粘性減衰比較ケース数", len(B_visc_list)),
+    ("粘性減衰の自由度", "Heave"),
+    ("粘性減衰のモデル", "周波数に依存しない線形の追加減衰"),
+    ("BEM一括実行回数", 1),
 
     # その他の解析条件
     ("水の密度 [kg/m3]", rho_water),

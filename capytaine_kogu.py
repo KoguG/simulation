@@ -9,6 +9,7 @@
 
 import subprocess
 import sys
+import json
 import time
 from pathlib import Path
 import numpy as np
@@ -26,7 +27,7 @@ MODEL_DIR = BASE_DIR / "reference_model"
 # 解析条件
 # ==========================================
 
-n = 3     # ループ回数
+n = 1     # ループ回数
 nk = 2    # 何mm刻みか
 
 # モデルの取り込み
@@ -57,12 +58,32 @@ ballast_g = -65
 ballast_m = 530
 
 # 喫水
-zw = 93
+zw = 77
 
 # 周波数条件
-datan = 100
+datan = 50
 fe = 3.5
 fs = 0.5
+
+# Heave方向の粘性減衰係数 [N·s/m]（比較したい値を指定）
+# 0.0は追加減衰なし。以下は比較用の例であり、実測値ではない。
+B_visc_list = [0.0, 5.0, 10.0, 20.0]
+
+# 不正な比較条件でBEMを開始しないため、最初に検証する
+if (
+    not isinstance(B_visc_list, list)
+    or not B_visc_list
+    or any(type(value) not in (int, float) for value in B_visc_list)
+):
+    raise ValueError("B_visc_listには1つ以上の数値を指定してください")
+
+B_visc_list = [float(value) for value in B_visc_list]
+
+if not all(np.isfinite(value) and value >= 0 for value in B_visc_list):
+    raise ValueError("粘性減衰係数は有限の非負値を指定してください")
+
+if len(set(B_visc_list)) != len(B_visc_list):
+    raise ValueError("B_visc_listに重複した値があります")
 
 # ==========================================
 # 実行環境の表示
@@ -72,6 +93,7 @@ print("=== 解析環境 ===")
 print(f"Python: {sys.executable}")
 print(f"作業フォルダ: {BASE_DIR}")
 print(f"解析モデル: {mesh_path}")
+print(f"粘性減衰係数 [N·s/m]: {B_visc_list}")
 print()
 
 # ==========================================
@@ -90,6 +112,7 @@ for i in range(n):
         f"(zw={zw_a1}mm) ===\n"
     )
 
+    # 喫水ごとに1回だけ起動し、全係数をまとめて渡す
     subprocess.run(
         [
             sys.executable,
@@ -104,6 +127,7 @@ for i in range(n):
             str(model_m),
             str(ballast_m),
             str(ballast_g),
+            json.dumps(B_visc_list, allow_nan=False),
         ],
         check=True
     )
